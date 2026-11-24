@@ -207,6 +207,88 @@ public sealed class CustomerClientTests
         );
     }
 
+    [Fact]
+    public async Task Device_client_uses_a_separate_credential_and_retains_the_original_action_on_conflict()
+    {
+        const string secret =
+            "bxdv_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        var action = new DeviceActionContext(Guid.NewGuid(), Guid.NewGuid(), "login");
+        var eventId = Guid.NewGuid();
+        var visitorId = Guid.NewGuid();
+        using var lookup = new RecordingHandler(_ =>
+            new(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(
+                    new
+                    {
+                        eventId,
+                        visitorId,
+                        evidence = "token",
+                        matcherVersion = 1,
+                        observedAt = DateTimeOffset.UtcNow,
+                        possibleVisitorId = (Guid?)null,
+                        hasLanguage = true,
+                        hasTimeZone = false,
+                        hasScreen = true,
+                        reportedWebDriver = (bool?)null,
+                    }
+                ),
+            }
+        );
+        var services = new ServiceCollection();
+        services.AddBxCustomer(o => o.ApiKey = TEST_KEY);
+        services
+            .AddBxDeviceEvidence(o =>
+            {
+                o.BaseAddress = new Uri("https://device.example.test/api/");
+                o.ApiKey = secret;
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => lookup);
+        using var provider = services.BuildServiceProvider();
+        var client = provider.GetRequiredService<DeviceEvidenceClient>();
+        var evidence = await client.LookupAsync(new(action, eventId));
+        Assert.Equal(visitorId, evidence.VisitorId);
+        Assert.True(evidence.HasScreen);
+        Assert.False(evidence.HasTimeZone);
+        Assert.Null(evidence.ReportedWebDriver);
+        Assert.Equal("Bearer " + secret, lookup.Authorization);
+        Assert.Equal("https://device.example.test/api/v1/device/lookup", lookup.Uri!.AbsoluteUri);
+        var input = JsonSerializer.Deserialize<JsonElement>(lookup.Body!);
+        Assert.Equal(
+            action.SessionId,
+            input.GetProperty("action").GetProperty("sessionId").GetGuid()
+        );
+        Assert.Equal(eventId, input.GetProperty("eventId").GetGuid());
+        using var conflict = new RecordingHandler(_ =>
+            new(HttpStatusCode.Conflict)
+            {
+                Content = JsonContent.Create(new { title = "Original action differs." }),
+            }
+        );
+        using var http = new HttpClient(conflict)
+        {
+            BaseAddress = new Uri("https://device.example.test/"),
+        };
+        var binding = new DeviceAccountBinding(
+            action,
+            eventId,
+            Guid.NewGuid(),
+            "verified-customer"
+        );
+        var ex = await Assert.ThrowsAsync<CustomerApiException>(
+            () => new DeviceEvidenceClient(http).BindAsync(binding)
+        );
+        Assert.Equal(HttpStatusCode.Conflict, ex.StatusCode);
+        Assert.Equal("/v1/device/bindings", conflict.Uri!.AbsolutePath);
+        Assert.Equal(
+            binding.MutationId,
+            JsonSerializer
+                .Deserialize<JsonElement>(conflict.Body!)
+                .GetProperty("mutationId")
+                .GetGuid()
+        );
+    }
+
     private static ServiceProvider CreateServices(RecordingHandler handler)
     {
         var services = new ServiceCollection();

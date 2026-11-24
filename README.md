@@ -63,6 +63,15 @@ Store the event UUID, timestamp and complete payload in your application's durab
 
 In your BX Customer website, open **Documentation → Application integration** (`/docs/application-integration`) for key setup, workspace selection, a synthetic workflow smoke test and the full consumer delivery guidance.
 
+## Local device integration
+
+The local `0.2.0-preview.1` build also includes a separate `DeviceEvidenceClient` for the
+device-intelligence integration harness. It looks up an action-bound observation
+and records a verified account action with its original mutation UUID. It uses
+`AddBxDeviceEvidence` and a dedicated site credential. The published ingestion
+package and a standard workspace ingestion key do not enable these test routes.
+See the Application integration guide for availability and the browser handoff.
+
 ## Build from source
 
 With the .NET 8 SDK or later, run these commands from the repository root:

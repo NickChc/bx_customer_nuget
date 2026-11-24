@@ -1,10 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <PackageId>BiznetX.Customer</PackageId>
-    <Version>0.1.2</Version>
+    <Version>0.2.0-preview.1</Version>
     <Authors>BiznetX</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <Description>Typed client for the BX Customer ingestion API.</Description>
+    <Description>Typed clients for BX Customer ingestion and project-scoped device evidence.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>package-icon.png</PackageIcon>
     <PackageProjectUrl>https://github.com/NickChc/bx_customer_nuget</PackageProjectUrl>

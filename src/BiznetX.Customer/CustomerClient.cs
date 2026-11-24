@@ -14,6 +14,7 @@ public sealed class CustomerClient(HttpClient httpClient) : ICustomerClient
         ArgumentException.ThrowIfNullOrWhiteSpace(customerId);
         ArgumentNullException.ThrowIfNull(request);
         return SendAsync<CustomerProfile>(
+            httpClient,
             HttpMethod.Put,
             $"v1/customers/{Uri.EscapeDataString(customerId)}",
             request,
@@ -34,10 +35,17 @@ public sealed class CustomerClient(HttpClient httpClient) : ICustomerClient
             );
         ArgumentException.ThrowIfNullOrWhiteSpace(request.CustomerId);
         ArgumentException.ThrowIfNullOrWhiteSpace(request.Name);
-        return SendAsync<EventReceipt>(HttpMethod.Post, "v1/events", request, cancellationToken);
+        return SendAsync<EventReceipt>(
+            httpClient,
+            HttpMethod.Post,
+            "v1/events",
+            request,
+            cancellationToken
+        );
     }
 
-    private async Task<T> SendAsync<T>(
+    internal static async Task<T> SendAsync<T>(
+        HttpClient httpClient,
         HttpMethod method,
         string path,
         object payload,
