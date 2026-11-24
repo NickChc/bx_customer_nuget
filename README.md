@@ -4,14 +4,13 @@ Send customer profiles and application events to BX Customer from a .NET 8 or la
 
 ## Install and configure
 
-Add the package from a NuGet source that contains `BiznetX.Customer`. To try it directly from this repository, build a local package with the commands under **Build from source**, then run this in your application project:
+Run this in your application project with a NuGet source that contains the package:
 
 ```sh
-dotnet nuget add source "/absolute/path/to/bx_customer_nuget/artifacts" --name bx-customer-local
-dotnet add package BiznetX.Customer --version 0.1.1
+dotnet add package BiznetX.Customer --version 0.1.2
 ```
 
-Register the local source once. Keep nuget.org or your existing dependency mirror configured for the package's Microsoft dependencies.
+For a local build, follow **Build from source** and register the output folder once with `dotnet nuget add source "/absolute/path/to/bx_customer_nuget/artifacts" --name bx-customer-local` before installing. Keep nuget.org or your existing dependency mirror configured for the package's Microsoft dependencies.
 
 In ASP.NET Core, set `BxCustomer__BaseAddress` to your installation's API base URL, including the trailing slash, and supply `BxCustomer__ApiKey` from your server's secret store. Use a project integration key for the destination workspace. Use HTTPS outside loopback and keep the key on the server.
 
@@ -75,3 +74,7 @@ dotnet pack src/BiznetX.Customer -c Release --no-restore -o artifacts
 ```
 
 The package, including this README and its icon, is written to `artifacts/`. The Docker build also produces a package: `docker build --output type=local,dest=artifacts/docker .`.
+
+## License
+
+The SDK is distributed under the [MIT License](https://opensource.org/license/mit). A copy is included in the package.
