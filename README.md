@@ -7,7 +7,7 @@ Use BX Customer from a .NET 8 or later backend. Identify customers, track busine
 Install this preview in your backend project:
 
 ```sh
-dotnet add package BiznetX.Customer --version 0.2.0-preview.1
+dotnet add package BiznetX.Customer --version 0.2.0-preview.2
 ```
 
 In ASP.NET Core, set `BxCustomer__BaseAddress` to your installation's API base URL, including the trailing slash, and supply `BxCustomer__ApiKey` from your server's secret store. Use a project integration key for the destination workspace. Use HTTPS outside loopback and keep the key on the server.

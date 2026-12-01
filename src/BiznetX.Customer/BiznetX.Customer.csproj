@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <PackageId>BiznetX.Customer</PackageId>
-    <Version>0.2.0-preview.1</Version>
+    <Version>0.2.0-preview.2</Version>
     <Authors>BiznetX</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Description>Typed clients for BX Customer ingestion and project-scoped device evidence.</Description>
