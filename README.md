@@ -1,16 +1,14 @@
 # BiznetX.Customer
 
-Send customer profiles and application events to BX Customer from a .NET 8 or later backend. Use `IdentifyAsync` to create or update a customer and `TrackAsync` to report an event for that customer. BX Customer evaluates workflows after ingestion. An event receipt confirms persistence or deduplication.
+Use BX Customer from a .NET 8 or later backend. Identify customers, track business events, and look up and bind device observations collected by your application. BX Customer evaluates workflows after event ingestion.
 
 ## Install and configure
 
-Run this in your application project with a NuGet source that contains the package:
+Install this preview in your backend project:
 
 ```sh
-dotnet add package BiznetX.Customer --version 0.1.2
+dotnet add package BiznetX.Customer --version 0.2.0-preview.1
 ```
-
-For a local build, follow **Build from source** and register the output folder once with `dotnet nuget add source "/absolute/path/to/bx_customer_nuget/artifacts" --name bx-customer-local` before installing. Keep nuget.org or your existing dependency mirror configured for the package's Microsoft dependencies.
 
 In ASP.NET Core, set `BxCustomer__BaseAddress` to your installation's API base URL, including the trailing slash, and supply `BxCustomer__ApiKey` from your server's secret store. Use a project integration key for the destination workspace. Use HTTPS outside loopback and keep the key on the server.
 
@@ -61,16 +59,34 @@ Store the event UUID, timestamp and complete payload in your application's durab
 | 410                                          | The customer has a permanent processing block. Stop sending profiles and events for that identity. |
 | Validation or authentication error           | Correct the input or credentials before retrying.                                                  |
 
-In your BX Customer website, open **Documentation → Application integration** (`/docs/application-integration`) for key setup, workspace selection, a synthetic workflow smoke test and the full consumer delivery guidance.
+In your BX Customer website, open **Documentation → Application integration** (`/docs/application-integration`) for key setup, workspace selection, the browser collector, and the registration-to-inbox test.
 
-## Local device integration
+## Device evidence on staging
 
-The local `0.2.0-preview.1` build also includes a separate `DeviceEvidenceClient` for the
-device-intelligence integration harness. It looks up an action-bound observation
-and records a verified account action with its original mutation UUID. It uses
-`AddBxDeviceEvidence` and a dedicated site credential. The published ingestion
-package and a standard workspace ingestion key do not enable these test routes.
-See the Application integration guide for availability and the browser handoff.
+On an installation with the device pilot enabled, issue a **Device** key in the workspace's **Integration keys** screen. Set `BxDevice__BaseAddress` to the device API's HTTPS root with a trailing slash and `BxDevice__ApiKey` to that site's secret in your backend. Register the typed client alongside the ingestion client:
+
+```csharp
+builder.Services.AddBxDeviceEvidence(options =>
+{
+    options.BaseAddress = new Uri(builder.Configuration["BxDevice:BaseAddress"]!);
+    options.ApiKey = builder.Configuration["BxDevice:ApiKey"]!;
+});
+```
+
+Your first-party backend issues the challenge at `POST v1/device/challenges` and forwards the browser collector's submission to `POST v1/device/observations`. The Application integration guide includes the request bodies and cookie handling. The browser receives the observation event ID. The backend keeps both keys and the original action context.
+
+Inject `DeviceEvidenceClient` to read the observation. Bind it after your application verifies the account action, for example after registration commits:
+
+```csharp
+var action = new DeviceActionContext(requestId, sessionId, "registration");
+var evidence = await deviceClient.LookupAsync(
+    new DeviceLookup(action, deviceEventId), cancellationToken);
+var receipt = await deviceClient.BindAsync(
+    new DeviceAccountBinding(action, evidence.EventId, mutationId, customerId),
+    cancellationToken);
+```
+
+Use the request and session UUIDs saved when issuing the challenge and the stable customer ID from your verified action. Persist the binding mutation UUID before the first call and reuse all original inputs on retry. The device event ID and the registration business event ID are separate.
 
 ## Build from source
 
