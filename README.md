@@ -4,10 +4,10 @@ Use BX Customer from a .NET 8 or later backend. Identify customers, track busine
 
 ## Install and configure
 
-Install this preview in your backend project:
+Install this version from your configured package source (NuGet.org after publication):
 
 ```sh
-dotnet add package BiznetX.Customer --version 0.2.0-preview.2
+dotnet add package BiznetX.Customer --version 0.2.0-preview.3
 ```
 
 In ASP.NET Core, set `BxCustomer__BaseAddress` to your installation's API base URL, including the trailing slash, and supply `BxCustomer__ApiKey` from your server's secret store. Use a project integration key for the destination workspace. Use HTTPS outside loopback and keep the key on the server.
@@ -87,6 +87,10 @@ var receipt = await deviceClient.BindAsync(
 ```
 
 Use the request and session UUIDs saved when issuing the challenge and the stable customer ID from your verified action. Persist the binding mutation UUID before the first call and reuse all original inputs on retry. The device event ID and the registration business event ID are separate.
+
+### Verified browser history
+
+The preview.3 build adds `DeviceEvidenceClient.HistoryAsync(new DeviceHistoryQuery(from, to, CustomerId: customerId), cancellationToken)`. Supply `VisitorId: visitorId` instead to list linked customers. Read all `Ids` and repeat with the returned `NextAfter` as `After` until null, keeping the original time window. The existing public preview.2 supports the same operation via direct HTTP once the receiver is upgraded. See **Device observations** in the application integration guide for retention and evidence semantics.
 
 ## Build from source
 

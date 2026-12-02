@@ -4,6 +4,17 @@ public sealed record DeviceActionContext(Guid RequestId, Guid SessionId, string 
 
 public sealed record DeviceLookup(DeviceActionContext Action, Guid EventId);
 
+public sealed record DeviceHistoryQuery(
+    DateTimeOffset From,
+    DateTimeOffset To,
+    string? CustomerId = null,
+    Guid? VisitorId = null,
+    string? After = null,
+    int Limit = 100
+);
+
+public sealed record DeviceHistoryPage(IReadOnlyList<string> Ids, string? NextAfter);
+
 public sealed record DeviceAccountBinding(
     DeviceActionContext Action,
     Guid EventId,
@@ -22,7 +33,10 @@ public sealed record DeviceEvidence(
     bool HasTimeZone,
     bool HasScreen,
     bool? ReportedWebDriver
-);
+)
+{
+    public bool HasBrowserProfile { get; init; }
+}
 
 public sealed record VerifiedDeviceAction(
     Guid EventId,
@@ -37,6 +51,33 @@ public sealed record VerifiedDeviceAction(
 /// <summary>Server-only retrieval and verified-action binding for a separately admitted device site.</summary>
 public sealed class DeviceEvidenceClient(HttpClient httpClient)
 {
+    /// <summary>List distinct visitors for a customer, or customers for a visitor, by verified binding time.</summary>
+    public Task<DeviceHistoryPage> HistoryAsync(
+        DeviceHistoryQuery query,
+        CancellationToken cancellationToken = default
+    )
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        if (
+            (query.CustomerId is null) == (query.VisitorId is null)
+            || query.VisitorId == Guid.Empty
+            || query.From == default
+            || query.To <= query.From
+            || query.Limit is < 1 or > 100
+        )
+            throw new ArgumentException(
+                "Supply one customer or visitor, an ordered time window and a page size from 1 to 100.",
+                nameof(query)
+            );
+        return CustomerClient.SendAsync<DeviceHistoryPage>(
+            httpClient,
+            HttpMethod.Post,
+            "v1/device/history",
+            query,
+            cancellationToken
+        );
+    }
+
     public Task<DeviceEvidence> LookupAsync(
         DeviceLookup lookup,
         CancellationToken cancellationToken = default

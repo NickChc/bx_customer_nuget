@@ -224,7 +224,8 @@ public sealed class CustomerClientTests
                         eventId,
                         visitorId,
                         evidence = "token",
-                        matcherVersion = 1,
+                        matcherVersion = 2,
+                        hasBrowserProfile = true,
                         observedAt = DateTimeOffset.UtcNow,
                         possibleVisitorId = (Guid?)null,
                         hasLanguage = true,
@@ -249,6 +250,7 @@ public sealed class CustomerClientTests
         var evidence = await client.LookupAsync(new(action, eventId));
         Assert.Equal(visitorId, evidence.VisitorId);
         Assert.True(evidence.HasScreen);
+        Assert.True(evidence.HasBrowserProfile);
         Assert.False(evidence.HasTimeZone);
         Assert.Null(evidence.ReportedWebDriver);
         Assert.Equal("Bearer " + secret, lookup.Authorization);
@@ -286,6 +288,47 @@ public sealed class CustomerClientTests
                 .Deserialize<JsonElement>(conflict.Body!)
                 .GetProperty("mutationId")
                 .GetGuid()
+        );
+    }
+
+    [Fact]
+    public async Task History_pages_preserve_the_original_window_selector_and_cursor()
+    {
+        using var handler = new RecordingHandler(_ =>
+            new(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(
+                    new { ids = new[] { "customer-b" }, nextAfter = (string?)null }
+                ),
+            }
+        );
+        using var http = new HttpClient(handler)
+        {
+            BaseAddress = new Uri("https://device.example.test/api/"),
+        };
+        var client = new DeviceEvidenceClient(http);
+        var to = DateTimeOffset.UtcNow;
+        var request = new DeviceHistoryQuery(
+            to.AddDays(-7),
+            to,
+            VisitorId: Guid.NewGuid(),
+            After: "customer-a",
+            Limit: 1
+        );
+        var page = await client.HistoryAsync(request);
+        Assert.Equal("customer-b", Assert.Single(page.Ids));
+        Assert.Null(page.NextAfter);
+        Assert.Equal(HttpMethod.Post, handler.Method);
+        Assert.Equal("/api/v1/device/history", handler.Uri!.AbsolutePath);
+        Assert.Equal(
+            request,
+            JsonSerializer.Deserialize<DeviceHistoryQuery>(
+                handler.Body!,
+                new JsonSerializerOptions(JsonSerializerDefaults.Web)
+            )
+        );
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => client.HistoryAsync(request with { CustomerId = "both" })
         );
     }
 
