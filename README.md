@@ -4,7 +4,7 @@ Use BX Customer from a .NET 8 or later backend. Identify customers, track busine
 
 ## Install and configure
 
-Install this version from your configured package source (NuGet.org after publication):
+Install the released package from NuGet.org or your configured mirror.
 
 ```sh
 dotnet add package BiznetX.Customer --version 0.2.0
