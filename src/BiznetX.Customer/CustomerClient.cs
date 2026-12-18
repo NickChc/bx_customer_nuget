@@ -5,6 +5,64 @@ namespace BiznetX.Customer;
 
 public sealed class CustomerClient(HttpClient httpClient) : ICustomerClient
 {
+    public Task<MarketingPreferenceReceipt> RecordMarketingConsentAsync(
+        string customerId,
+        MarketingConsentRequest request,
+        CancellationToken cancellationToken = default
+    )
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.Email);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(request.ConsentContextRevision);
+        return RecordPreferenceAsync(
+            customerId,
+            "marketing-consent",
+            request.SourceVersion,
+            request,
+            cancellationToken
+        );
+    }
+
+    public Task<MarketingPreferenceReceipt> RecordPromotionsEligibilityAsync(
+        string customerId,
+        PromotionsEligibilityRequest request,
+        CancellationToken cancellationToken = default
+    )
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return RecordPreferenceAsync(
+            customerId,
+            "promotions-eligibility",
+            request.SourceVersion,
+            request,
+            cancellationToken
+        );
+    }
+
+    private async Task<MarketingPreferenceReceipt> RecordPreferenceAsync(
+        string customerId,
+        string operation,
+        long sourceVersion,
+        object request,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(customerId);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sourceVersion);
+        var receipt = await SendAsync<MarketingPreferenceReceipt>(
+            httpClient,
+            HttpMethod.Put,
+            $"v1/email/customers/{Uri.EscapeDataString(customerId)}/{operation}",
+            request,
+            cancellationToken
+        );
+        if (receipt.SourceVersion != sourceVersion || receipt.PreferenceRevision < 1)
+            throw new JsonException(
+                "BX Customer returned an invalid marketing preference receipt."
+            );
+        return receipt;
+    }
+
     public Task<CustomerProfile> IdentifyAsync(
         string customerId,
         IdentifyCustomerRequest request,

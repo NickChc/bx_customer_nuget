@@ -58,7 +58,7 @@ Verify features with meaningful automated tests or reliable direct checks. For b
 
 Package ID is `BiznetX.Customer`; target .NET 8+ consumers. Keep runtime dependencies small. Never reference backend projects or share their internal entity types. Mirror versioned HTTP contracts explicitly and test serialized payloads, errors, cancellation, and credentials.
 
-In the full workspace, read the root AGENTS.md for shared product context. The SDK reports application customer state and events; campaign selection, delays, eligibility and messaging belong to the platform. Caller outbox/retry guidance concerns reliable ingestion only. Currently IdentifyAsync and TrackAsync are implemented; there is no SDK workflow engine or built-in casino event catalog.
+In the full workspace, read the root AGENTS.md for shared product context. The SDK reports customer profiles, business events, address-bound marketing choices and independent promotions eligibility. The application owns the evidence and ordering of these facts. BX Customer owns workflow execution and final delivery checks. Keep preference retries tied to the original source version and consent context. See the canonical Application integration guide and SDK README for the two write operations.
 
 Customer IDs and event IDs are project-scoped through credentials. Preserve identify-before-track and current attribute/null semantics. Accept arbitrary event names/properties within the API limits. Future optional predefined-event helpers must use the same TrackAsync contract and remain optional for non-casino applications. A successful event receipt acknowledges persistence/deduplication, not campaign execution or message delivery.
 

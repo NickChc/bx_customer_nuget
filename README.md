@@ -4,10 +4,10 @@ Use BX Customer from a .NET 8 or later backend. Identify customers, track busine
 
 ## Install and configure
 
-Install the released package from NuGet.org or your configured mirror.
+Install version 0.3.0 from the feed carrying your release or from the locally supplied package.
 
 ```sh
-dotnet add package BiznetX.Customer --version 0.2.0
+dotnet add package BiznetX.Customer --version 0.3.0
 ```
 
 In ASP.NET Core, set `BxCustomer__BaseAddress` to your installation's API base URL, including the trailing slash, and supply `BxCustomer__ApiKey` from your server's secret store. Use a project integration key for the destination workspace. Use HTTPS outside loopback and keep the key on the server.
@@ -46,7 +46,24 @@ static async Task ReportPurchaseAsync(
 
 Customer IDs and event names must start with an ASCII letter or digit and can contain up to 128 letters, digits, or `_ . : @ -`. Attributes and event properties each accept a JSON object up to 16 KiB with up to 100 top-level keys. Identify merges top-level attributes. An explicit null attribute value removes that key. Omitting attributes or email preserves existing values.
 
-## Handle retries in your application
+## Marketing consent and promotions eligibility (0.3.0)
+
+Use the workspace ingestion key and the 0.3.0 package built for the upgraded API. For installations still using 0.2.0, use the upgraded HTTP API directly or upgrade the SDK. Existing custom implementations of `ICustomerClient` can continue to identify and track. Implement the two new methods before using those adapters for marketing sync. Keep each choice with its address-specific evidence. Identify returns a `ConsentContextRevision`; store it with the address at the time of the choice. Address changes and operator replacements invalidate old consent contexts.
+
+```csharp
+// Example values from two separately persisted outbox entries.
+var choice = new MarketingConsentRequest(12, "person@example.test", 3, true);
+await client.RecordMarketingConsentAsync("42", choice, ct);
+var restriction = new PromotionsEligibilityRequest(7, false);
+await client.RecordPromotionsEligibilityAsync("42", restriction, ct);
+
+// If the first response was lost, retry the same saved entry.
+var receipt = await client.RecordMarketingConsentAsync("42", choice, ct);
+```
+
+Use a higher consent source version with `MarketingAllowed = false` for withdrawal. A restriction release sends only `PromotionsEligible = true`. Explicit null reports unknown eligibility. Versions increase per workspace, customer and field across all writers. Commit them with the business change and deliver withdrawals before releases. HTTP 200 confirms the original preference revision, including duplicate acknowledgments. After 409, compare current authoritative evidence and abandon superseded work. Never rebase an old grant. See **Documentation → Application integration → Sync marketing consent and promotions eligibility** for the exact HTTP payloads, workspace policy and historical reconciliation.
+
+## Handle event retries in your application
 
 Store the event UUID, timestamp and complete payload in your application's durable outbox before the first send. The SDK makes one application-level attempt per call. Inspect `CustomerApiException.StatusCode`, `Detail` and `TraceId` for HTTP failures.
 

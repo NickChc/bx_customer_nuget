@@ -46,6 +46,74 @@ public sealed class CustomerClientTests
         Assert.Equal("person@example.test", body.GetProperty("email").GetString());
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Marketing_writes_use_the_workspace_key_and_preserve_exact_outbox_inputs(
+        bool consent
+    )
+    {
+        using var handler = new RecordingHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = JsonContent.Create(
+                new
+                {
+                    sourceVersion = 42,
+                    preferenceRevision = 7,
+                    duplicate = true,
+                }
+            ),
+        });
+        using var services = CreateServices(handler);
+        var client = services.GetRequiredService<ICustomerClient>();
+        var result = consent
+            ? await client.RecordMarketingConsentAsync(
+                "user@42",
+                new(42, "person@example.test", 9, false)
+            )
+            : await client.RecordPromotionsEligibilityAsync("user@42", new(42, null));
+        Assert.Equal(new MarketingPreferenceReceipt(42, 7, true), result);
+        Assert.Equal(HttpMethod.Put, handler.Method);
+        var operation = consent ? "marketing-consent" : "promotions-eligibility";
+        Assert.Equal(
+            $"https://customer.example.test/prefix/v1/email/customers/user%4042/{operation}",
+            handler.Uri!.AbsoluteUri
+        );
+        Assert.Equal($"Bearer {TEST_KEY}", handler.Authorization);
+        var body = JsonSerializer.Deserialize<JsonElement>(handler.Body!);
+        Assert.Equal(42, body.GetProperty("sourceVersion").GetInt64());
+        if (consent)
+        {
+            Assert.False(body.GetProperty("marketingAllowed").GetBoolean());
+            Assert.Equal(9, body.GetProperty("consentContextRevision").GetInt64());
+            Assert.Equal("person@example.test", body.GetProperty("email").GetString());
+        }
+        else
+        {
+            Assert.Equal(JsonValueKind.Null, body.GetProperty("promotionsEligible").ValueKind);
+            Assert.Equal(2, body.EnumerateObject().Count());
+        }
+    }
+
+    [Theory]
+    [InlineData("{\"sourceVersion\":9,\"preferenceRevision\":3,\"duplicate\":false}")]
+    [InlineData("{\"sourceVersion\":10,\"preferenceRevision\":0,\"duplicate\":false}")]
+    [InlineData("{\"sourceVersion\":10,\"preferenceRevision\":3}")]
+    public async Task Marketing_writes_require_a_valid_matching_receipt(string json)
+    {
+        using var handler = new RecordingHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(json),
+        });
+        using var services = CreateServices(handler);
+        await Assert.ThrowsAsync<JsonException>(
+            () =>
+                services
+                    .GetRequiredService<ICustomerClient>()
+                    .RecordPromotionsEligibilityAsync("person", new(10, false))
+        );
+    }
+
     [Fact]
     public async Task Track_preserves_caller_id_and_reports_duplicate_receipts()
     {
