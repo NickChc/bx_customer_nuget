@@ -5,6 +5,44 @@ namespace BiznetX.Customer;
 
 public sealed class CustomerClient(HttpClient httpClient) : ICustomerClient
 {
+    private const string MarketingDefaultPath = "v1/email/marketing-default";
+
+    public Task<MarketingDefault> GetMarketingDefaultAsync(
+        CancellationToken cancellationToken = default
+    ) =>
+        SendAsync<MarketingDefault>(
+            httpClient,
+            HttpMethod.Get,
+            MarketingDefaultPath,
+            null,
+            cancellationToken
+        );
+
+    public async Task<MarketingDefault> SetMarketingDefaultAsync(
+        int expectedRevision,
+        bool enabled,
+        CancellationToken cancellationToken = default
+    )
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(expectedRevision);
+        var result = await SendAsync<MarketingDefault>(
+            httpClient,
+            HttpMethod.Put,
+            MarketingDefaultPath,
+            new { expectedRevision, enabled },
+            cancellationToken
+        );
+        if (
+            result.Revision != expectedRevision + 1
+            || result.Enabled != enabled
+            || !result.CanUpdate
+        )
+            throw new JsonException(
+                "BX Customer returned an inconsistent marketing default. Read the current setting before retrying."
+            );
+        return result;
+    }
+
     public Task<MarketingStatus> GetMarketingStatusAsync(
         string customerId,
         MarketingStatusRequest request,
@@ -156,13 +194,13 @@ public sealed class CustomerClient(HttpClient httpClient) : ICustomerClient
         HttpClient httpClient,
         HttpMethod method,
         string path,
-        object payload,
+        object? payload,
         CancellationToken cancellationToken
     )
     {
         using var request = new HttpRequestMessage(method, path)
         {
-            Content = JsonContent.Create(payload),
+            Content = payload is null ? null : JsonContent.Create(payload),
         };
         using var response = await httpClient.SendAsync(request, cancellationToken);
         if (!response.IsSuccessStatusCode)

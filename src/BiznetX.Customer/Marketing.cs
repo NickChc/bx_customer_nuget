@@ -11,6 +11,15 @@ public sealed record MarketingStatus(
     [property: JsonRequired] bool MarketingAllowed,
     [property: JsonRequired] bool UnsubscribeActive,
     [property: JsonRequired] bool IndependentlySuppressed
+)
+{
+    public bool UsesMarketingDefault { get; init; }
+}
+
+public sealed record MarketingDefault(
+    [property: JsonRequired] int Revision,
+    [property: JsonRequired] bool Enabled,
+    [property: JsonRequired] bool CanUpdate
 );
 
 public sealed record MarketingOptInRequest(

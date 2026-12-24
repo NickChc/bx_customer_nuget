@@ -12,6 +12,41 @@ public sealed class CustomerClientTests
     private const string TEST_KEY = "test-project-key-with-at-least-32-characters";
 
     [Fact]
+    public async Task Marketing_default_reads_and_writes_only_the_authorized_workspace()
+    {
+        var count = 0;
+        using var handler = new RecordingHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = JsonContent.Create(
+                count++ == 0
+                    ? new MarketingDefault(2, true, true)
+                    : new MarketingDefault(3, false, true)
+            ),
+        });
+        using var services = CreateServices(handler);
+        var client = services.GetRequiredService<ICustomerClient>();
+        var current = await client.GetMarketingDefaultAsync();
+        Assert.True(current.Enabled);
+        Assert.Equal(HttpMethod.Get, handler.Method);
+        Assert.Null(handler.Body);
+        Assert.Equal(
+            "https://customer.example.test/prefix/v1/email/marketing-default",
+            handler.Uri!.AbsoluteUri
+        );
+        Assert.Equal(
+            new MarketingDefault(3, false, true),
+            await client.SetMarketingDefaultAsync(current.Revision, false)
+        );
+        Assert.Equal(HttpMethod.Put, handler.Method);
+        Assert.Equal($"Bearer {TEST_KEY}", handler.Authorization);
+        var body = JsonSerializer.Deserialize<JsonElement>(handler.Body!);
+        Assert.Equal(2, body.GetProperty("expectedRevision").GetInt32());
+        Assert.False(body.GetProperty("enabled").GetBoolean());
+        Assert.Equal(2, body.EnumerateObject().Count());
+        await Assert.ThrowsAsync<JsonException>(() => client.SetMarketingDefaultAsync(3, true));
+    }
+
+    [Fact]
     public async Task Marketing_status_rejects_partial_responses_instead_of_assuming_no_withdrawal()
     {
         using var handler = new RecordingHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)

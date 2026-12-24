@@ -2,6 +2,21 @@ namespace BiznetX.Customer;
 
 public interface ICustomerClient
 {
+    Task<MarketingDefault> GetMarketingDefaultAsync(
+        CancellationToken cancellationToken = default
+    ) =>
+        throw new NotSupportedException(
+            "This client does not implement workspace marketing defaults."
+        );
+    Task<MarketingDefault> SetMarketingDefaultAsync(
+        int expectedRevision,
+        bool enabled,
+        CancellationToken cancellationToken = default
+    ) =>
+        throw new NotSupportedException(
+            "This client does not implement workspace marketing defaults."
+        );
+
     Task<MarketingStatus> GetMarketingStatusAsync(
         string customerId,
         MarketingStatusRequest request,

@@ -4,10 +4,10 @@ Use BX Customer from a .NET 8 or later backend. Identify customers, track busine
 
 ## Install and configure
 
-Install version 0.4.0 from the feed carrying your release or from the locally supplied package.
+Install version 0.5.0 from the feed carrying your release or from the locally supplied package.
 
 ```sh
-dotnet add package BiznetX.Customer --version 0.4.0
+dotnet add package BiznetX.Customer --version 0.5.0
 ```
 
 In ASP.NET Core, set `BxCustomer__BaseAddress` to your installation's API base URL, including the trailing slash, and supply `BxCustomer__ApiKey` from your server's secret store. Use a project integration key for the destination workspace. Use HTTPS outside loopback and keep the key on the server.
@@ -45,6 +45,19 @@ static async Task ReportPurchaseAsync(
 ```
 
 Customer IDs and event names must start with an ASCII letter or digit and can contain up to 128 letters, digits, or `_ . : @ -`. Attributes and event properties each accept a JSON object up to 16 KiB with up to 100 top-level keys. Identify merges top-level attributes. An explicit null attribute value removes that key. Omitting attributes or email preserves existing values.
+
+## Workspace marketing default (0.5.0)
+
+Upgrade all replicas through migration 081 before using these calls. Read with the workspace ingestion key. Only the key authorized by the owner in **Workspace settings → Marketing preferences** can change the default.
+
+```csharp
+var policy = await client.GetMarketingDefaultAsync(ct);
+// Only on an authorized request to change the workspace setting.
+if (policy.CanUpdate && policy.Enabled != requestedDefault)
+    policy = await client.SetMarketingDefaultAsync(policy.Revision, requestedDefault, ct);
+```
+
+On conflict or an uncertain result, read the current setting and review the change. Never overwrite the owner's newer decision automatically. Keep inherited choices separate from explicit opt-ins and withdrawals. Marketing status exposes `UsesMarketingDefault`. The workspace starts on for customers without a recorded choice at their first address. A default is never proof of consent or authority to release an unsubscribe. See the Application integration guide for rollout and reconciliation.
 
 ## Marketing consent and promotions eligibility (0.3.0)
 
