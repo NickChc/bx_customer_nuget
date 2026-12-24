@@ -5,6 +5,56 @@ namespace BiznetX.Customer;
 
 public sealed class CustomerClient(HttpClient httpClient) : ICustomerClient
 {
+    public Task<MarketingStatus> GetMarketingStatusAsync(
+        string customerId,
+        MarketingStatusRequest request,
+        CancellationToken cancellationToken = default
+    )
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(customerId);
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.Email);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(request.ConsentContextRevision);
+        return SendAsync<MarketingStatus>(
+            httpClient,
+            HttpMethod.Post,
+            $"v1/email/customers/{Uri.EscapeDataString(customerId)}/marketing-status",
+            request,
+            cancellationToken
+        );
+    }
+
+    public Task<MarketingPreferenceReceipt> RecordMarketingOptInAsync(
+        string customerId,
+        MarketingOptInRequest request,
+        CancellationToken cancellationToken = default
+    )
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(customerId);
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.Email);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(request.ConsentContextRevision);
+        if (
+            !request.ExplicitConsent
+            || request.ConsentedAt == default
+            || request.EvidenceId == Guid.Empty
+            || request.ExpectedUnsubscribeVersion < 0
+            || request.ExpectedSourceVersion < 0
+            || request.SourceVersion <= request.ExpectedSourceVersion
+        )
+            throw new ArgumentException(
+                "Supply current observed versions and a fresh explicit opt-in.",
+                nameof(request)
+            );
+        return RecordPreferenceAsync(
+            customerId,
+            "marketing-opt-in",
+            request.SourceVersion,
+            request,
+            cancellationToken
+        );
+    }
+
     public Task<MarketingPreferenceReceipt> RecordMarketingConsentAsync(
         string customerId,
         MarketingConsentRequest request,

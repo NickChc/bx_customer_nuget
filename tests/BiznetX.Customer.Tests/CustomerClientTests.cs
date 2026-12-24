@@ -12,6 +12,61 @@ public sealed class CustomerClientTests
     private const string TEST_KEY = "test-project-key-with-at-least-32-characters";
 
     [Fact]
+    public async Task Marketing_status_rejects_partial_responses_instead_of_assuming_no_withdrawal()
+    {
+        using var handler = new RecordingHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = JsonContent.Create(new { sourceVersion = 5, marketingAllowed = true }),
+        });
+        using var services = CreateServices(handler);
+        await Assert.ThrowsAsync<JsonException>(
+            () =>
+                services
+                    .GetRequiredService<ICustomerClient>()
+                    .GetMarketingStatusAsync("user@42", new("person@example.test", 3))
+        );
+    }
+
+    [Fact]
+    public async Task Marketing_reconciliation_and_opt_in_preserve_observed_versions_and_evidence()
+    {
+        var reads = 0;
+        using var handler = new RecordingHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content =
+                reads++ == 0
+                    ? JsonContent.Create(new MarketingStatus(5, 2, null, true, true, false))
+                    : JsonContent.Create(new MarketingPreferenceReceipt(6, 7, false)),
+        });
+        using var services = CreateServices(handler);
+        var client = services.GetRequiredService<ICustomerClient>();
+        var status = await client.GetMarketingStatusAsync("user@42", new("person@example.test", 3));
+        Assert.True(status.UnsubscribeActive);
+        Assert.EndsWith("/user%4042/marketing-status", handler.Uri!.AbsoluteUri);
+        var choice = new MarketingOptInRequest(
+            6,
+            "person@example.test",
+            3,
+            status.SourceVersion,
+            status.UnsubscribeVersion,
+            Guid.NewGuid(),
+            DateTimeOffset.UtcNow,
+            true
+        );
+        await client.RecordMarketingOptInAsync("user@42", choice);
+        Assert.Equal(HttpMethod.Put, handler.Method);
+        Assert.Equal($"Bearer {TEST_KEY}", handler.Authorization);
+        Assert.EndsWith("/user%4042/marketing-opt-in", handler.Uri!.AbsoluteUri);
+        Assert.Equal(
+            choice,
+            JsonSerializer.Deserialize<MarketingOptInRequest>(
+                handler.Body!,
+                new JsonSerializerOptions(JsonSerializerDefaults.Web)
+            )
+        );
+    }
+
+    [Fact]
     public async Task Identify_uses_versioned_route_auth_and_camel_case_json()
     {
         using var handler = new RecordingHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)

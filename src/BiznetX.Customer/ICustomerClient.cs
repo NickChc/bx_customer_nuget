@@ -2,6 +2,24 @@ namespace BiznetX.Customer;
 
 public interface ICustomerClient
 {
+    Task<MarketingStatus> GetMarketingStatusAsync(
+        string customerId,
+        MarketingStatusRequest request,
+        CancellationToken cancellationToken = default
+    ) =>
+        throw new NotSupportedException(
+            "This customer client does not implement marketing resubscription."
+        );
+
+    Task<MarketingPreferenceReceipt> RecordMarketingOptInAsync(
+        string customerId,
+        MarketingOptInRequest request,
+        CancellationToken cancellationToken = default
+    ) =>
+        throw new NotSupportedException(
+            "This customer client does not implement marketing resubscription."
+        );
+
     Task<MarketingPreferenceReceipt> RecordMarketingConsentAsync(
         string customerId,
         MarketingConsentRequest request,

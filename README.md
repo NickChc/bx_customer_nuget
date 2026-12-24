@@ -4,10 +4,10 @@ Use BX Customer from a .NET 8 or later backend. Identify customers, track busine
 
 ## Install and configure
 
-Install version 0.3.0 from the feed carrying your release or from the locally supplied package.
+Install version 0.4.0 from the feed carrying your release or from the locally supplied package.
 
 ```sh
-dotnet add package BiznetX.Customer --version 0.3.0
+dotnet add package BiznetX.Customer --version 0.4.0
 ```
 
 In ASP.NET Core, set `BxCustomer__BaseAddress` to your installation's API base URL, including the trailing slash, and supply `BxCustomer__ApiKey` from your server's secret store. Use a project integration key for the destination workspace. Use HTTPS outside loopback and keep the key on the server.
@@ -48,7 +48,7 @@ Customer IDs and event names must start with an ASCII letter or digit and can co
 
 ## Marketing consent and promotions eligibility (0.3.0)
 
-Use the workspace ingestion key and the 0.3.0 package built for the upgraded API. For installations still using 0.2.0, use the upgraded HTTP API directly or upgrade the SDK. Existing custom implementations of `ICustomerClient` can continue to identify and track. Implement the two new methods before using those adapters for marketing sync. Keep each choice with its address-specific evidence. Identify returns a `ConsentContextRevision`; store it with the address at the time of the choice. Address changes and operator replacements invalidate old consent contexts.
+Use the workspace ingestion key and a 0.3.0 or later package built for the upgraded API. For installations still using 0.2.0, use the upgraded HTTP API directly or upgrade the SDK. Existing custom implementations of `ICustomerClient` can continue to identify and track. Implement the two new methods before using those adapters for marketing sync. Keep each choice with its address-specific evidence. Identify returns a `ConsentContextRevision`; store it with the address at the time of the choice. Address changes and operator replacements invalidate old consent contexts.
 
 ```csharp
 // Example values from two separately persisted outbox entries.
@@ -62,6 +62,24 @@ var receipt = await client.RecordMarketingConsentAsync("42", choice, ct);
 ```
 
 Use a higher consent source version with `MarketingAllowed = false` for withdrawal. A restriction release sends only `PromotionsEligible = true`. Explicit null reports unknown eligibility. Versions increase per workspace, customer and field across all writers. Commit them with the business change and deliver withdrawals before releases. HTTP 200 confirms the original preference revision, including duplicate acknowledgments. After 409, compare current authoritative evidence and abandon superseded work. Never rebase an old grant. See **Documentation → Application integration → Sync marketing consent and promotions eligibility** for the exact HTTP payloads, workspace policy and historical reconciliation.
+
+## Explicit re-subscription and unsubscribe notifications (0.4.0)
+
+Upgrade the API and all workers through migration 080 first. Use a supplied package until the release is available. See **Documentation → Application integration → Sync marketing consent and promotions eligibility** for the authoritative wire contract and recovery steps. Custom clients must implement the additional methods before using them.
+
+```csharp
+var status = await client.GetMarketingStatusAsync("42", new("person@example.test", 3), ct);
+// Only when the person explicitly confirms this exact email, persist the evidence and choice.
+var choice = new MarketingOptInRequest(13, "person@example.test", 3,
+    status.SourceVersion, status.UnsubscribeVersion, evidenceId, consentedAt, true);
+await client.RecordMarketingOptInAsync("42", choice, ct);
+
+// In your HTTPS receiver, verify the original bytes and single-valued Bx-* headers.
+var item = UnsubscribeWebhook.Verify(rawBytes, timestamp, eventId, signature,
+    Convert.FromBase64String(signingKey), workspaceId, DateTimeOffset.UtcNow);
+```
+
+Reject a null verification result. Persist a unique workspace and event ID in a durable inbox before acknowledging. Reconcile local decisions against current status and address history before changing the switch. Never use a default or backfill as explicit evidence. On a conflict, read current state and obtain a new user decision if needed.
 
 ## Handle event retries in your application
 
