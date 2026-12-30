@@ -48,7 +48,7 @@ Customer IDs and event names must start with an ASCII letter or digit and can co
 
 ## Workspace marketing default (0.5.0)
 
-Upgrade all replicas through migration 081 before using these calls. Read with the workspace ingestion key. Only the key authorized by the owner in **Workspace settings → Marketing preferences** can change the default.
+The default API requires migration 081. Upgrade through migration 083 for the address history rules below. Read with the workspace ingestion key. Only the key authorized by the owner in **Workspace settings → Marketing preferences** can change the default.
 
 ```csharp
 var policy = await client.GetMarketingDefaultAsync(ct);
@@ -57,7 +57,7 @@ if (policy.CanUpdate && policy.Enabled != requestedDefault)
     policy = await client.SetMarketingDefaultAsync(policy.Revision, requestedDefault, ct);
 ```
 
-On conflict or an uncertain result, read the current setting and review the change. Never overwrite the owner's newer decision automatically. Keep inherited choices separate from explicit opt-ins and withdrawals. Marketing status exposes `UsesMarketingDefault`. The workspace starts on for customers without a recorded choice at their first address. A default is never proof of consent or authority to release an unsubscribe. See the Application integration guide for rollout and reconciliation.
+On conflict or an uncertain result, read the current setting and review the change. Never overwrite the owner's newer decision automatically. Keep inherited choices separate from explicit opt-ins and withdrawals. Marketing status exposes `UsesMarketingDefault`. The workspace starts on for customers without a recorded choice, including after an address change with migration 083. Explicit grants remain address-bound. A default is never proof of consent or authority to release an unsubscribe. See the Application integration guide for rollout and reconciliation.
 
 ## Marketing consent and promotions eligibility (0.3.0)
 
